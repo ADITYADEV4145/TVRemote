@@ -178,17 +178,14 @@ enum VoiceCommandBridge {
     ) async -> VoiceExecutionOutcome {
         switch action {
         case .on:
-            if connection.canControl {
-                return VoiceExecutionOutcome(succeeded: true, summary: "Your TV is already on.")
-            }
-            guard connection.canWake else {
+            guard connection.canControl || connection.canWake else {
                 return VoiceExecutionOutcome(
                     succeeded: false,
                     summary: "Connect a TV before running voice commands."
                 )
             }
             connection.clearMessages()
-            await connection.send(.power)
+            await connection.send(.powerOn)
             if let error = connection.error {
                 return VoiceExecutionOutcome(succeeded: false, summary: error)
             }
@@ -205,7 +202,7 @@ enum VoiceCommandBridge {
                 )
             }
             connection.clearMessages()
-            await connection.send(.power)
+            await connection.send(.powerOff)
             if let error = connection.error {
                 return VoiceExecutionOutcome(succeeded: false, summary: error)
             }

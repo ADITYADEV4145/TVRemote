@@ -371,8 +371,9 @@ final class RemoteViewModel {
     func send(_ key: RemoteKey) async {
         let changesChannel = key == .channelUp || key == .channelDown
         if changesChannel && !canChangeChannel { return }
-        if key == .power && !canPower { return }
-        if key == .power, canWake, let device = currentDevice {
+        let isPowerKey = key == .power || key == .powerOn || key == .powerOff
+        if isPowerKey && !canPower { return }
+        if (key == .power || key == .powerOn), canWake, let device = currentDevice {
             wakeInFlight = true
             defer { wakeInFlight = false }
             await runCommand("Wake TV", feedback: "Wake signal sent", whileConnecting: true) {
@@ -660,6 +661,8 @@ final class RemoteViewModel {
 private extension RemoteKey {
     var commandTitle: String {
         switch self {
+        case .powerOn: "Power on"
+        case .powerOff: "Power off"
         case .select: "OK"
         case .volumeUp: "Volume up"
         case .volumeDown: "Volume down"

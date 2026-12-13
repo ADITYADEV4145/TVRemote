@@ -10,7 +10,7 @@ struct TVDevice: Identifiable, Equatable, Sendable {
 }
 
 enum RemoteKey: String, Equatable, Sendable {
-    case power, up, down, left, right, select, back, home
+    case power, powerOn, powerOff, up, down, left, right, select, back, home
     case volumeUp, volumeDown, mute, channelUp, channelDown
     case playPause, play, pause, stop, rewind, fastForward
 }
