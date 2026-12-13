@@ -8,22 +8,23 @@ struct VoiceExecutionOutcome: Equatable {
 }
 
 enum VoiceCommandBridge {
-    static func mapKey(_ key: VoiceKey) -> RemoteKey? {
+    static func mapKey(_ key: VoiceKey, platform: String? = nil) -> RemoteKey? {
+        let isRoku = platform?.localizedCaseInsensitiveContains("roku") == true
         switch key {
-        case .home: .home
-        case .back: .back
-        case .up: .up
-        case .down: .down
-        case .left: .left
-        case .right: .right
-        case .select: .select
-        case .play: .play
-        case .pause: .pause
-        case .playPause: .playPause
-        case .stop: .stop
-        case .rewind, .previous, .replay: .rewind
-        case .fastForward, .next: .fastForward
-        case .menu, .info, .settings, .search, .captions: nil
+        case .home: return .home
+        case .back: return .back
+        case .up: return .up
+        case .down: return .down
+        case .left: return .left
+        case .right: return .right
+        case .select: return .select
+        case .play: return isRoku ? .playPause : .play
+        case .pause: return isRoku ? .playPause : .pause
+        case .playPause: return .playPause
+        case .stop: return isRoku ? nil : .stop
+        case .rewind, .previous, .replay: return .rewind
+        case .fastForward, .next: return .fastForward
+        case .menu, .info, .settings, .search, .captions: return nil
         }
     }
 
@@ -50,7 +51,7 @@ enum VoiceCommandBridge {
 
         switch command {
         case let .key(voiceKey, times):
-            guard let remoteKey = mapKey(voiceKey) else {
+            guard let remoteKey = mapKey(voiceKey, platform: connection.currentDevice?.platform) else {
                 return VoiceExecutionOutcome(
                     succeeded: false,
                     summary: "This TV doesn’t map \(voiceKey.rawValue) directly."
