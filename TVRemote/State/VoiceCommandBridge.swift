@@ -33,6 +33,12 @@ enum VoiceCommandBridge {
         on connection: RemoteViewModel,
         catalog: AppCatalog = .standard
     ) async -> VoiceExecutionOutcome {
+        let expected = command.confirmation(catalog: catalog)
+
+        if case let .power(action) = command {
+            return await executePower(action, expected: expected, on: connection)
+        }
+
         guard connection.canControl else {
             return VoiceExecutionOutcome(
                 succeeded: false,
@@ -41,7 +47,6 @@ enum VoiceCommandBridge {
         }
 
         connection.clearMessages()
-        let expected = command.confirmation(catalog: catalog)
 
         switch command {
         case let .key(voiceKey, times):
@@ -92,10 +97,6 @@ enum VoiceCommandBridge {
             return VoiceExecutionOutcome(succeeded: true, summary: expected)
 
         case .power:
-            await connection.send(.power)
-            if let error = connection.error {
-                return VoiceExecutionOutcome(succeeded: false, summary: error)
-            }
             return VoiceExecutionOutcome(succeeded: true, summary: expected)
 
         case let .channel(action):
@@ -156,6 +157,63 @@ enum VoiceCommandBridge {
 
         case let .type(text):
             await connection.typeOnTV(text)
+            if let error = connection.error {
+                return VoiceExecutionOutcome(succeeded: false, summary: error)
+            }
+            return VoiceExecutionOutcome(succeeded: true, summary: expected)
+        }
+    }
+
+    @MainActor
+    private static func executePower(
+        _ action: PowerAction,
+        expected: String,
+        on connection: RemoteViewModel
+    ) async -> VoiceExecutionOutcome {
+        switch action {
+        case .on:
+            if connection.canControl {
+                return VoiceExecutionOutcome(succeeded: true, summary: "Your TV is already on.")
+            }
+            guard connection.canWake else {
+                return VoiceExecutionOutcome(
+                    succeeded: false,
+                    summary: "Connect a TV before running voice commands."
+                )
+            }
+            connection.clearMessages()
+            await connection.send(.power)
+            if let error = connection.error {
+                return VoiceExecutionOutcome(succeeded: false, summary: error)
+            }
+            return VoiceExecutionOutcome(succeeded: true, summary: expected)
+
+        case .off:
+            if connection.state == .asleep {
+                return VoiceExecutionOutcome(succeeded: true, summary: "Your TV is already asleep.")
+            }
+            guard connection.canControl else {
+                return VoiceExecutionOutcome(
+                    succeeded: false,
+                    summary: "Connect a TV before running voice commands."
+                )
+            }
+            connection.clearMessages()
+            await connection.send(.power)
+            if let error = connection.error {
+                return VoiceExecutionOutcome(succeeded: false, summary: error)
+            }
+            return VoiceExecutionOutcome(succeeded: true, summary: expected)
+
+        case .toggle:
+            guard connection.canControl || connection.canWake else {
+                return VoiceExecutionOutcome(
+                    succeeded: false,
+                    summary: "Connect a TV before running voice commands."
+                )
+            }
+            connection.clearMessages()
+            await connection.send(.power)
             if let error = connection.error {
                 return VoiceExecutionOutcome(succeeded: false, summary: error)
             }
