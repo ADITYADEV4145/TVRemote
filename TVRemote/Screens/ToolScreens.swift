@@ -419,12 +419,22 @@ struct VoiceScreen: View {
 
             do {
                 let stream = try await engine.start(vocabulary: VoiceVocabulary.contextualStrings(catalog: .standard))
+                var handledFinal = false
                 for try await update in stream {
                     guard !Task.isCancelled else { break }
                     transcript = update.text
                     if update.isFinal {
+                        handledFinal = true
                         await interpret(update.text)
                         break
+                    }
+                }
+                if !handledFinal && !Task.isCancelled && livePhase == .listening {
+                    let captured = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if captured.isEmpty {
+                        livePhase = .retry
+                    } else {
+                        await interpret(captured)
                     }
                 }
             } catch is CancellationError {
@@ -433,28 +443,28 @@ struct VoiceScreen: View {
                 livePhase = .unavailable
                 statusMessage = error.localizedDescription
             }
+            transcriber = nil
+            listenTask = nil
         }
     }
 
     private func stopListening(interpret shouldInterpret: Bool) {
+        if shouldInterpret {
+            let activeTranscriber = transcriber
+            transcriber = nil
+            if let activeTranscriber {
+                Task { await activeTranscriber.finish() }
+            } else {
+                livePhase = .retry
+            }
+            return
+        }
+
         listenTask?.cancel()
         listenTask = nil
         let activeTranscriber = transcriber
         transcriber = nil
-        let captured = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        Task {
-            if shouldInterpret {
-                await activeTranscriber?.finish()
-                if captured.isEmpty {
-                    livePhase = .retry
-                } else {
-                    await interpret(captured)
-                }
-            } else {
-                activeTranscriber?.cancel()
-            }
-        }
+        activeTranscriber?.cancel()
     }
 
     private func submitTypedCommand() {
