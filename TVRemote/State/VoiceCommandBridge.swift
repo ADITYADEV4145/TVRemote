@@ -17,9 +17,12 @@ enum VoiceCommandBridge {
         case .left: .left
         case .right: .right
         case .select: .select
-        case .play, .pause, .playPause, .stop: .playPause
-        case .rewind, .previous, .replay: .left
-        case .fastForward, .next: .right
+        case .play: .play
+        case .pause: .pause
+        case .playPause: .playPause
+        case .stop: .stop
+        case .rewind, .previous, .replay: .rewind
+        case .fastForward, .next: .fastForward
         case .menu, .info, .settings, .search, .captions: nil
         }
     }
@@ -131,7 +134,7 @@ enum VoiceCommandBridge {
             return VoiceExecutionOutcome(succeeded: true, summary: expected)
 
         case let .seek(seconds):
-            let key: RemoteKey = seconds < 0 ? .left : .right
+            let key: RemoteKey = seconds < 0 ? .rewind : .fastForward
             await connection.send(key)
             if let error = connection.error {
                 return VoiceExecutionOutcome(succeeded: false, summary: error)

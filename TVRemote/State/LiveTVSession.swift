@@ -174,6 +174,11 @@ extension RemoteKey {
         case .channelUp: .channelUp
         case .channelDown: .channelDown
         case .playPause: .playPause
+        case .play: .play
+        case .pause: .pause
+        case .stop: .stop
+        case .rewind: .rewind
+        case .fastForward: .fastForward
         }
     }
 }

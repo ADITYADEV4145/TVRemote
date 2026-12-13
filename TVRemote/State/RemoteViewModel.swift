@@ -666,6 +666,7 @@ private extension RemoteKey {
         case .channelUp: "Channel up"
         case .channelDown: "Channel down"
         case .playPause: "Play or pause"
+        case .fastForward: "Fast forward"
         default: rawValue.capitalized
         }
     }
