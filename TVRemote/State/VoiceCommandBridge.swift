@@ -120,7 +120,12 @@ enum VoiceCommandBridge {
 
         case let .launch(app):
             let name = catalog.entry(for: app)?.name ?? app.rawValue
-            let targetID = await resolveAppID(for: app, fallbackName: name, on: connection)
+            guard let targetID = await resolveAppID(for: app, fallbackName: name, on: connection) else {
+                return VoiceExecutionOutcome(
+                    succeeded: false,
+                    summary: "This TV can’t launch \(name) directly. Use Home to open it."
+                )
+            }
             await connection.launch(targetID, name: name)
             if let error = connection.error {
                 return VoiceExecutionOutcome(succeeded: false, summary: error)
@@ -226,14 +231,23 @@ enum VoiceCommandBridge {
         for voiceApp: TVVoice.AppID,
         fallbackName: String,
         on connection: RemoteViewModel
-    ) async -> TVRemoteCore.AppID {
-        if let installed = try? await connection.loadApps() {
+    ) async -> TVRemoteCore.AppID? {
+        if connection.supportsAppList, let installed = try? await connection.loadApps() {
             if let exact = installed.first(where: { $0.id.rawValue.caseInsensitiveCompare(voiceApp.rawValue) == .orderedSame }) {
                 return exact.id
             }
             if let byName = installed.first(where: { $0.name.localizedCaseInsensitiveContains(fallbackName) }) {
                 return byName.id
             }
+        }
+        if connection.supportsAppLinks && !connection.supportsAppList {
+            if let link = RemoteAppItem.googleLinks.first(where: {
+                $0.name.caseInsensitiveCompare(fallbackName) == .orderedSame
+                || $0.name.localizedCaseInsensitiveContains(fallbackName)
+            }) {
+                return TVRemoteCore.AppID(rawValue: link.id)
+            }
+            return nil
         }
         return TVRemoteCore.AppID(rawValue: voiceApp.rawValue)
     }
