@@ -1,0 +1,7 @@
+Initial release of TV Remote:
+• Local Wi-Fi discovery, pairing, and control for Roku, Google TV / Android TV, Samsung Tizen, and LG webOS smart TVs
+• Full remote controls, Large Controls accessibility mode, haptics, and Light/Dark/System appearance
+• Installed app launcher with per-TV pinned favorites, keyboard search/typing, HDMI input switching, and touchpad mode
+• On-device voice control and typed natural-language commands
+• Custom multi-step Scenes with stop-on-failure safety
+• Built-in connection diagnostics and redacted support report sharing

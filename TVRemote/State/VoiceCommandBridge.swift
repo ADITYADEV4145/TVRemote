@@ -1,0 +1,179 @@
+import Foundation
+import TVRemoteCore
+import TVVoice
+
+struct VoiceExecutionOutcome: Equatable {
+    let succeeded: Bool
+    let summary: String
+}
+
+enum VoiceCommandBridge {
+    static func mapKey(_ key: VoiceKey) -> RemoteKey? {
+        switch key {
+        case .home: .home
+        case .back: .back
+        case .up: .up
+        case .down: .down
+        case .left: .left
+        case .right: .right
+        case .select: .select
+        case .play, .pause, .playPause, .stop: .playPause
+        case .rewind, .previous, .replay: .left
+        case .fastForward, .next: .right
+        case .menu, .info, .settings, .search, .captions: nil
+        }
+    }
+
+    @MainActor
+    static func execute(
+        _ command: VoiceCommand,
+        on connection: RemoteViewModel,
+        catalog: AppCatalog = .standard
+    ) async -> VoiceExecutionOutcome {
+        guard connection.canControl else {
+            return VoiceExecutionOutcome(
+                succeeded: false,
+                summary: "Connect a TV before running voice commands."
+            )
+        }
+
+        connection.clearMessages()
+        let expected = command.confirmation(catalog: catalog)
+
+        switch command {
+        case let .key(voiceKey, times):
+            guard let remoteKey = mapKey(voiceKey) else {
+                return VoiceExecutionOutcome(
+                    succeeded: false,
+                    summary: "This TV doesn’t map \(voiceKey.rawValue) directly."
+                )
+            }
+            let count = max(1, min(times, 10))
+            for _ in 0..<count {
+                await connection.send(remoteKey)
+                if let error = connection.error {
+                    return VoiceExecutionOutcome(succeeded: false, summary: error)
+                }
+            }
+            return VoiceExecutionOutcome(succeeded: true, summary: expected)
+
+        case let .volume(action):
+            switch action {
+            case let .up(steps):
+                let count = max(1, min(steps, 10))
+                for _ in 0..<count {
+                    await connection.send(.volumeUp)
+                    if let error = connection.error {
+                        return VoiceExecutionOutcome(succeeded: false, summary: error)
+                    }
+                }
+            case let .down(steps):
+                let count = max(1, min(steps, 10))
+                for _ in 0..<count {
+                    await connection.send(.volumeDown)
+                    if let error = connection.error {
+                        return VoiceExecutionOutcome(succeeded: false, summary: error)
+                    }
+                }
+            case .mute, .unmute:
+                await connection.send(.mute)
+                if let error = connection.error {
+                    return VoiceExecutionOutcome(succeeded: false, summary: error)
+                }
+            case .set:
+                return VoiceExecutionOutcome(
+                    succeeded: false,
+                    summary: "Exact volume levels aren’t supported on this TV. Try volume up or down."
+                )
+            }
+            return VoiceExecutionOutcome(succeeded: true, summary: expected)
+
+        case .power:
+            await connection.send(.power)
+            if let error = connection.error {
+                return VoiceExecutionOutcome(succeeded: false, summary: error)
+            }
+            return VoiceExecutionOutcome(succeeded: true, summary: expected)
+
+        case let .channel(action):
+            switch action {
+            case .up:
+                await connection.send(.channelUp)
+            case .down:
+                await connection.send(.channelDown)
+            case .previous:
+                await connection.send(.back)
+            case .number:
+                return VoiceExecutionOutcome(
+                    succeeded: false,
+                    summary: "Direct channel numbers aren’t supported on this connection. Try channel up or down."
+                )
+            }
+            if let error = connection.error {
+                return VoiceExecutionOutcome(succeeded: false, summary: error)
+            }
+            return VoiceExecutionOutcome(succeeded: true, summary: expected)
+
+        case let .launch(app):
+            let name = catalog.entry(for: app)?.name ?? app.rawValue
+            let targetID = await resolveAppID(for: app, fallbackName: name, on: connection)
+            await connection.launch(targetID, name: name)
+            if let error = connection.error {
+                return VoiceExecutionOutcome(succeeded: false, summary: error)
+            }
+            return VoiceExecutionOutcome(succeeded: true, summary: expected)
+
+        case let .search(query, _):
+            await connection.search(query)
+            if let error = connection.error {
+                return VoiceExecutionOutcome(succeeded: false, summary: error)
+            }
+            return VoiceExecutionOutcome(succeeded: true, summary: expected)
+
+        case let .seek(seconds):
+            let key: RemoteKey = seconds < 0 ? .left : .right
+            await connection.send(key)
+            if let error = connection.error {
+                return VoiceExecutionOutcome(succeeded: false, summary: error)
+            }
+            return VoiceExecutionOutcome(succeeded: true, summary: expected)
+
+        case let .input(source):
+            if case let .hdmi(number) = source,
+               let inputs = try? await connection.loadInputs(),
+               let match = inputs.first(where: { $0.name.localizedCaseInsensitiveContains("HDMI \(number)") || $0.name.localizedCaseInsensitiveContains("HDMI\(number)") }) {
+                await connection.selectInput(match)
+            } else {
+                await connection.openTVInputMenu()
+            }
+            if let error = connection.error {
+                return VoiceExecutionOutcome(succeeded: false, summary: error)
+            }
+            return VoiceExecutionOutcome(succeeded: true, summary: expected)
+
+        case let .type(text):
+            await connection.typeOnTV(text)
+            if let error = connection.error {
+                return VoiceExecutionOutcome(succeeded: false, summary: error)
+            }
+            return VoiceExecutionOutcome(succeeded: true, summary: expected)
+        }
+    }
+
+    @MainActor
+    private static func resolveAppID(
+        for voiceApp: TVVoice.AppID,
+        fallbackName: String,
+        on connection: RemoteViewModel
+    ) async -> TVRemoteCore.AppID {
+        if let installed = try? await connection.loadApps() {
+            if let exact = installed.first(where: { $0.id.rawValue.caseInsensitiveCompare(voiceApp.rawValue) == .orderedSame }) {
+                return exact.id
+            }
+            if let byName = installed.first(where: { $0.name.localizedCaseInsensitiveContains(fallbackName) }) {
+                return byName.id
+            }
+        }
+        return TVRemoteCore.AppID(rawValue: voiceApp.rawValue)
+    }
+}

@@ -9,6 +9,8 @@ settings:
 packages:
   TVRemoteKit:
     path: Packages/TVRemoteKit
+  TVVoice:
+    path: Packages/TVVoice
 targets:
   TVRemote:
     type: application
@@ -18,10 +20,17 @@ targets:
         excludes: [Info.plist]
     dependencies:
       - package: TVRemoteKit
+      - package: TVVoice
+        product: TVVoice
+      - package: TVVoice
+        product: TVVoiceApple
     info:
       path: TVRemote/Info.plist
       properties:
-        NSLocalNetworkUsageDescription: Find and control TVs on your local network.
+        ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: TV Remote uses your local Wi-Fi network to discover, pair with, and control smart TVs.
+        NSMicrophoneUsageDescription: TV Remote uses the microphone only when you tap Talk to your TV so you can speak remote commands. Audio is processed on-device.
+        NSSpeechRecognitionUsageDescription: TV Remote uses on-device speech recognition to turn spoken commands into TV remote actions without sending audio off your iPhone.
         NSBonjourServices:
           - _roku-ecp._tcp
           - _androidtvremote2._tcp
@@ -31,11 +40,12 @@ targets:
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.adityapunjani.TVRemote
       GENERATE_INFOPLIST_FILE: YES
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       INFOPLIST_KEY_CFBundleDisplayName: TV Remote
       INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
       INFOPLIST_KEY_UILaunchScreen_Generation: YES
       INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
-      MARKETING_VERSION: "0.1.0"
+      MARKETING_VERSION: "1.0.0"
       CURRENT_PROJECT_VERSION: "1"
   TVRemoteTests:
     type: bundle.unit-test

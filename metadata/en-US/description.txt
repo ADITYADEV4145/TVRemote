@@ -1,0 +1,37 @@
+Control your smart TV right from your iPhone over local Wi-Fi—with no ads, no accounts, and no subscriptions.
+
+TV Remote connects directly to supported smart TVs on your home network so you can navigate, adjust volume, launch apps, search, speak on-device voice commands, and run custom multi-step scenes without hunting for the physical remote.
+
+SUPPORTED SMART TV PLATFORMS
+• Roku TV & Streaming Players (External Control Protocol over Wi-Fi)
+• Google TV & Android TV (Remote Protocol v2 with on-screen pairing code)
+• Samsung Smart TVs running Tizen (local network control with on-TV approval)
+• LG Smart TVs running webOS (local network control with on-TV approval and touchpad support)
+
+EVERYDAY REMOTE CONTROLS
+• Clean directional pad, OK, Back, Home, Power, Volume, Mute, Channel, and Play/Pause
+• Optional Large Controls mode and haptic feedback for effortless one-handed use
+• Switch between saved TVs in every room from My TVs
+• Fast connection diagnostics and guided recovery if your TV changes IP address or sleeps
+
+KEYBOARD, APPS & INPUTS
+• Launch installed streaming apps and pin your favorites per TV
+• Type or search directly from your iPhone keyboard on supported connections
+• Switch HDMI inputs or open your TV's input menu
+• Swipe touchpad control on TVs that support pointer input
+
+ON-DEVICE VOICE CONTROL
+• Tap "Talk to your TV" to speak natural commands like "Turn the volume down", "Go Home", "Pause", or "Open Netflix"
+• 100% on-device speech recognition—audio is never uploaded to external servers
+• Prefer not to speak? Type any command into the same voice interpreter
+
+CUSTOM SCENES
+• Build repeatable sequences of remote actions (such as "Movie night")
+• Steps run in order on your active TV and stop immediately if a command fails—never replaying unsent actions automatically
+
+PRIVATE BY DESIGN
+• No account or sign-in required
+• No ads, no tracking, and no third-party analytics SDKs
+• Pairing credentials stay in your iPhone's Keychain; saved TVs, favorites, and scenes stay on your device
+
+Requirements: Your iPhone and smart TV must be on the same Wi-Fi network with network control enabled on the TV. An iPhone does not have an infrared (IR) blaster, so non-networked TVs are not supported. Available features (such as wake, touchpad, app listing, and text entry) vary by TV model and firmware.

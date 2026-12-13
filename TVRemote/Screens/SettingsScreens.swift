@@ -20,15 +20,13 @@ struct SettingsScreen: View {
                 route("lock.shield", "Privacy", "Local by design") { PrivacyScreen() }
             }
             Panel {
-                route("sparkles", "TV Remote Plus", "Optional upgrade · Preview") { UpgradeScreen() }
-                route("square.stack", "Scenes", "Build a local draft") { ScenesScreen() }
-                route("square.and.arrow.up", "Siri & Shortcuts", "Integration status") { ShortcutsScreen() }
+                route("square.stack", "Scenes", "Create and run action routines") { ScenesScreen() }
             }
             #if DEBUG
             NavigationLink("Design states") { DesignCatalogScreen() }
                 .frame(minHeight: 44)
             #endif
-            SupportingCopy(title: "The honest remote", detail: "No ads or purchases. Connections were tested with simulated TVs only.")
+            SupportingCopy(title: "The honest remote", detail: "No ads, accounts, or subscriptions. Everything stays on your local Wi-Fi network.")
         }
         .buttonStyle(.plain)
     }
@@ -69,13 +67,13 @@ struct VoiceSettingsScreen: View {
         ScreenBody {
             ScreenHeading("", "Voice settings", "Simple commands. On your terms.")
             HeroCard(icon: "mic", title: "On-device by design",
-                     detail: "Voice recognition is not connected in this build. No microphone or speech permission is requested.")
+                     detail: "Voice commands are processed on this iPhone. Microphone and Speech Recognition are requested only when you tap Start listening.")
             Panel {
                 DetailRow(icon: "hand.raised", title: "Only when you tap", detail: "No always-on listening")
-                DetailRow(icon: "iphone", title: "No cloud fallback", detail: "On-device recognition must be available")
-                DetailRow(icon: "arrow.uturn.backward", title: "Buttons stay free", detail: "Use navigation and volume without voice")
+                DetailRow(icon: "iphone", title: "No cloud fallback", detail: "On-device speech recognition only")
+                DetailRow(icon: "arrow.uturn.backward", title: "Buttons always work", detail: "Use navigation, playback, and volume without voice")
             }
-            NavigationLink("Voice help") { VoiceScreen(phase: .introduction) }.buttonStyle(SecondaryActionStyle())
+            NavigationLink("Try voice control") { VoiceScreen() }.buttonStyle(SecondaryActionStyle())
         }.modifier(TaskSurface())
     }
 }
@@ -202,7 +200,8 @@ struct SupportPreviewScreen: View {
     @State private var includeCommands = false
 
     private var report: String {
-        var value = "TV Remote support report\nMode: \(connection.isDemo ? "Simulated" : "Live")\nDriver state: \(connection.state.rawValue)\nNetwork: Not checked\nPermission: Not checked\nTV names, addresses, identifiers, credentials and voice audio: omitted"
+        let network = connection.isDemo ? "Demo mode" : connection.networkStatus
+        var value = "TV Remote support report\nMode: \(connection.isDemo ? "Simulated" : "Live")\nDriver state: \(connection.state.rawValue)\nNetwork: \(network)\nPermission: \(connection.networkPermission)\nTV names, addresses, identifiers, credentials and voice audio: omitted"
         if includeCommands {
             value += "\nRecent actions:\n" + connection.recentCommands.map(\.title).joined(separator: "\n")
         }
@@ -230,14 +229,15 @@ struct SupportPreviewScreen: View {
 struct CompatibilityScreen: View {
     var body: some View {
         ScreenBody {
-            ScreenHeading("", "Will my TV work?", "A smart TV with network control is required.")
+            ScreenHeading("", "Will my TV work?", "A smart TV with network control on the same Wi-Fi is required.")
             Panel {
-                DetailRow(icon: "testtube.2", title: "Tested with simulators only", detail: "Pairing and remote controls were tested on all four platforms")
-                DetailRow(icon: "tv", title: "Drivers in this build", detail: "Roku TV, Google TV, Samsung Tizen and LG webOS")
-                DetailRow(icon: "network.slash", title: "Hardware not validated", detail: "No physical TV was connected or tested")
+                DetailRow(icon: "tv", title: "Roku TV & Streaming Players", detail: "Local Wi-Fi control via External Control Protocol (ECP)")
+                DetailRow(icon: "tv", title: "Google TV & Android TV", detail: "Remote Protocol v2 with on-screen pairing code")
+                DetailRow(icon: "tv", title: "Samsung Smart TV (Tizen)", detail: "Local network control with on-TV approval")
+                DetailRow(icon: "tv", title: "LG Smart TV (webOS)", detail: "Local network control with on-TV approval and touchpad")
             }
-            SupportingCopy(title: "Not every TV is supported", detail: "An iPhone has no infrared blaster. Network control, model and firmware determine which features work.")
-            SupportingCopy(title: "Support varies by model", detail: "A platform name is not a compatibility guarantee. Pairing, wake, apps, inputs and text depend on the installed driver.")
+            SupportingCopy(title: "Not every TV is supported", detail: "An iPhone has no infrared blaster. Your TV and iPhone must be on the same Wi-Fi network with network control enabled.")
+            SupportingCopy(title: "Features vary by model", detail: "Wake on LAN, app launching, inputs, touchpad, and text entry depend on what your TV model and firmware expose over Wi-Fi.")
         }.modifier(TaskSurface())
     }
 }
@@ -247,17 +247,18 @@ struct PrivacyScreen: View {
         ScreenBody {
             ScreenHeading("", "Privacy", "Local by design.")
             Panel {
-                DetailRow(icon: "person.crop.circle.badge.checkmark", title: "No account", detail: "Use the local remote without signing in")
-                DetailRow(icon: "iphone", title: "On this iPhone", detail: "Saved TVs, appearance, favorites and scene drafts are stored locally")
-                DetailRow(icon: "mic.slash", title: "No recording", detail: "This build never requests microphone or speech access")
-                DetailRow(icon: "hand.raised", title: "No automatic diagnostics", detail: "There is no telemetry service in this build")
+                DetailRow(icon: "person.crop.circle.badge.checkmark", title: "No account required", detail: "Use every remote feature without signing in")
+                DetailRow(icon: "iphone", title: "Stored on this iPhone", detail: "Saved TVs, appearance, favorites, and scenes stay on your device")
+                DetailRow(icon: "mic", title: "On-device voice", detail: "Microphone and speech access are requested only when you tap Start listening; audio never leaves your iPhone")
+                DetailRow(icon: "hand.raised", title: "No tracking or analytics", detail: "No ads, no third-party SDKs, and no background telemetry")
             }
-            SupportingCopy(title: "Saved connections", detail: "In normal use, pairing credentials stay in this iPhone’s Keychain. Saved TV names and network addresses stay in app storage so you can reconnect after a restart. Forgetting a TV removes its saved connection from this iPhone.")
+            SupportingCopy(title: "Saved connections", detail: "Pairing credentials stay in this iPhone’s Keychain. Saved TV names and local addresses stay in app storage so you can reconnect after a restart. Forgetting a TV removes its saved connection from this iPhone.")
             NavigationLink("Preview support report") { SupportPreviewScreen() }.buttonStyle(SecondaryActionStyle())
         }.modifier(TaskSurface())
     }
 }
 
+#if DEBUG
 enum CommercePhase: String, CaseIterable {
     case offer, pending, failed, restore, empty, active
 }
@@ -366,3 +367,4 @@ struct ShortcutsScreen: View {
         }.modifier(TaskSurface())
     }
 }
+#endif

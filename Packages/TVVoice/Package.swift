@@ -7,12 +7,12 @@ let package = Package(
     products: [
         .library(name: "TVVoice", targets: ["TVVoice"]),
         .library(name: "TVVoiceApple", targets: ["TVVoiceApple"]),
-        .executable(name: "tvvoice", targets: ["tvvoice"]),
+        .executable(name: "tvvoice", targets: ["TVVoiceCLI"]),
     ],
     targets: [
         .target(name: "TVVoice"),
         .target(name: "TVVoiceApple", dependencies: ["TVVoice"]),
-        .executableTarget(name: "tvvoice", dependencies: ["TVVoice"]),
+        .executableTarget(name: "TVVoiceCLI", dependencies: ["TVVoice"]),
         .testTarget(name: "TVVoiceTests", dependencies: ["TVVoice"]),
     ]
 )

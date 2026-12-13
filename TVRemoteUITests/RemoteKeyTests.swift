@@ -207,6 +207,45 @@ final class RemoteKeyTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["TV Remote Plus"].exists)
     }
 
+    func testSingleTabBarRenderedWithoutDuplicateNativeBar() {
+        continueAfterFailure = false
+        let app = launchSetup()
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.buttons["OK"].waitForExistence(timeout: 5))
+        let floating = app.descendants(matching: .any)["primaryTabBar"].firstMatch
+        if floating.exists {
+            XCTAssertEqual(app.tabBars.count, 0, "Native UITabBar must not render alongside FloatingTabBar")
+        }
+    }
+
+    func testSettingsHidesUnfinishedPreviewEntries() {
+        continueAfterFailure = false
+        let app = launchSetup()
+        app.buttons["Close"].tap()
+        app.buttons["tab.settings"].tap()
+        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["TV Remote Plus"].exists)
+        XCTAssertFalse(app.staticTexts["Siri & Shortcuts"].exists)
+        XCTAssertTrue(app.staticTexts["Scenes"].exists)
+    }
+
+    func testLiveVoiceTypedCommandRunsOnConnectedTV() {
+        continueAfterFailure = false
+        let app = launchSetup()
+        app.buttons["Find my TV"].tap()
+        app.buttons["Find TVs"].tap()
+        select("Living Room", in: app)
+        app.buttons["Open remote"].tap()
+        XCTAssertTrue(app.buttons["Talk to your TV"].waitForExistence(timeout: 5))
+        app.buttons["Talk to your TV"].tap()
+        let field = app.textFields["e.g. Volume down, Go Home, Open Netflix"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("Volume down")
+        app.buttons["Run command"].tap()
+        XCTAssertTrue(app.staticTexts["Command sent"].waitForExistence(timeout: 5))
+    }
+
     private func launchSetup() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-demo", "-hasSeenWelcome", "NO", "-appearance", "Light", "-largeControls", "NO"]

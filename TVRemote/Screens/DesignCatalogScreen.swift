@@ -114,7 +114,7 @@ struct DesignStateHost: View {
         case .listening: VoiceScreen(phase: .listening)
         case .voiceResult: VoiceScreen(phase: .result)
         case .clarify: VoiceScreen(phase: .clarify)
-        case .voiceUnavailable: VoiceScreen()
+        case .voiceUnavailable: VoiceScreen(phase: .unavailable)
         case .voicePermission: VoiceScreen(phase: .permission)
         case .voiceRetry: VoiceScreen(phase: .retry)
         case .appearance: AppearanceScreen()

@@ -1,0 +1,18 @@
+APP REVIEW NOTES — TV Remote (1.0.0)
+
+1. No Account or Login Required
+TV Remote is completely local and requires no account, sign-in, or in-app purchase. All features are available immediately.
+
+2. Hardware / Local Network Requirements
+TV Remote discovers and controls smart TVs (Roku, Google TV / Android TV, Samsung Tizen, LG webOS) on the same local Wi-Fi network using standard local network protocols (SSDP/Bonjour, ECP, Android TV Remote v2, and local WebSockets).
+- Tap "Find my TV" -> "Find TVs" to trigger Local Network discovery, or tap "Enter IP address" to connect to a TV by its local IP.
+- If no compatible smart TV is on the review network, you can still explore all tabs (Remote, Apps, My TVs, Settings), create a Scene under Settings -> Scenes, inspect Compatibility / Privacy / Diagnostics, and test typed natural-language commands in "Talk to your TV" (which safely explain that a TV must be connected first).
+
+3. Permissions Used
+- Local Network (NSLocalNetworkUsageDescription): Requested when discovering or connecting to TVs on the user's Wi-Fi.
+- Microphone & Speech Recognition (NSMicrophoneUsageDescription, NSSpeechRecognitionUsageDescription): Requested only when the user explicitly taps "Start listening" inside "Talk to your TV". Recognition runs strictly on-device (`requiresOnDeviceRecognition = true`); no audio leaves the device.
+
+4. Privacy & Encryption
+- No tracking, no ads, no third-party analytics SDKs, and no external servers.
+- PrivacyInfo.xcprivacy declares NSPrivacyAccessedAPICategoryUserDefaults (CA92.1) for local preferences and saved TV metadata.
+- ITSAppUsesNonExemptEncryption is set to false (standard OS TLS/Keychain only).
