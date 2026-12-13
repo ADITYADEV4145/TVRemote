@@ -68,4 +68,25 @@ final class VoiceAndScenesTests: XCTestCase {
         XCTAssertEqual(statuses, [.skipped, .skipped])
         XCTAssertTrue(vm.recentCommands.isEmpty)
     }
+
+    func testVoiceBridgeUsesDedicatedPlaybackKeys() {
+        XCTAssertEqual(VoiceCommandBridge.mapKey(.play), .play)
+        XCTAssertEqual(VoiceCommandBridge.mapKey(.pause), .pause)
+        XCTAssertEqual(VoiceCommandBridge.mapKey(.stop), .stop)
+        XCTAssertEqual(VoiceCommandBridge.mapKey(.rewind), .rewind)
+        XCTAssertEqual(VoiceCommandBridge.mapKey(.fastForward), .fastForward)
+    }
+
+    func testVoiceBridgePowerOnDoesNotToggleAlreadyOnTVAndWakesSleepingTV() async {
+        let vm = await connectedViewModel()
+        let alreadyOn = await VoiceCommandBridge.execute(.power(.on), on: vm)
+        XCTAssertTrue(alreadyOn.succeeded)
+        XCTAssertEqual(alreadyOn.summary, "Your TV is already on.")
+        XCTAssertTrue(vm.recentCommands.isEmpty)
+
+        await vm.prepareDesignPreview(state: .asleep)
+        let wake = await VoiceCommandBridge.execute(.power(.on), on: vm)
+        XCTAssertTrue(wake.succeeded)
+        XCTAssertEqual(vm.recentCommands.first?.title, "Wake TV")
+    }
 }

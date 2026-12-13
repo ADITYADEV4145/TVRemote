@@ -132,7 +132,7 @@ final class RemoteViewModel {
         return "Power needs a saved TV MAC address."
     }
 
-    private var canWake: Bool {
+    var canWake: Bool {
         guard currentDevice != nil, !isConnecting || state == .recovering else { return false }
         if live == nil { return state == .asleep }
         guard [.connecting, .recovering, .asleep, .degraded].contains(state) else { return false }
