@@ -322,6 +322,7 @@ struct VoiceScreen: View {
 
     private let pipeline = VoicePipeline()
     private var activePhase: VoicePhase { isDesignPreview ? phase : livePhase }
+    private var canAcceptVoiceCommand: Bool { connection.canControl || connection.canWake }
 
     var body: some View {
         ScreenBody {
@@ -346,7 +347,7 @@ struct VoiceScreen: View {
                             Task { await execute(option) }
                         }
                         .buttonStyle(SecondaryActionStyle())
-                        .disabled(!connection.canControl)
+                        .disabled(!canAcceptVoiceCommand)
                     }
                 }
             }
@@ -367,7 +368,7 @@ struct VoiceScreen: View {
                 } else {
                     Button("Start listening") { startListening() }
                         .buttonStyle(PrimaryActionStyle())
-                        .disabled(!connection.canControl)
+                        .disabled(!canAcceptVoiceCommand)
                 }
 
                 Panel {
@@ -381,12 +382,14 @@ struct VoiceScreen: View {
                         .background(RemoteTheme.canvas, in: RoundedRectangle(cornerRadius: 16))
                     Button("Run command") { submitTypedCommand() }
                         .buttonStyle(SecondaryActionStyle())
-                        .disabled(!connection.canControl || typedCommand.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(!canAcceptVoiceCommand || typedCommand.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
 
-            if !connection.canControl && !isDesignPreview {
+            if !canAcceptVoiceCommand && !isDesignPreview {
                 SupportingCopy(title: "Connect a TV first", detail: "Select a TV in My TVs before sending voice commands.")
+            } else if !connection.canControl && connection.canWake && !isDesignPreview {
+                SupportingCopy(title: "TV is asleep", detail: "Say or type \"Turn on the TV\" to wake it.")
             }
             SupportingCopy(title: "On-device processing", detail: "Speech recognition runs on this iPhone only when you tap Start listening. No audio is uploaded.")
         }
