@@ -1,5 +1,8 @@
 import SwiftUI
+import TVRemoteCore
 import TVRemoteKit
+import TVVoice
+import TVVoiceApple
 
 struct KeyboardScreen: View {
     @Environment(RemoteViewModel.self) private var connection
@@ -145,7 +148,7 @@ struct AppsScreen: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 98))], spacing: 12) {
                         ForEach(pinned) { app in
                             Button {
-                                Task { await connection.launch(AppID(rawValue: app.id), name: app.name) }
+                                Task { await connection.launch(TVRemoteCore.AppID(rawValue: app.id), name: app.name) }
                             } label: {
                                 VStack(spacing: 12) {
                                     Text(app.monogram).font(.title.weight(.bold))
@@ -172,7 +175,7 @@ struct AppsScreen: View {
                 ForEach(matches) { app in
                     Panel {
                         Button {
-                            Task { await connection.launch(AppID(rawValue: app.id), name: app.name) }
+                            Task { await connection.launch(TVRemoteCore.AppID(rawValue: app.id), name: app.name) }
                         } label: {
                             DetailRow(icon: "play.rectangle", title: app.name, detail: "Open on TV", trailing: "chevron.right")
                         }.buttonStyle(.plain).disabled(!connection.canControl)
@@ -303,51 +306,238 @@ enum VoicePhase: String, CaseIterable {
 }
 
 struct VoiceScreen: View {
-    var phase: VoicePhase = .unavailable
+    var phase: VoicePhase = .introduction
+    @Environment(RemoteViewModel.self) private var connection
+    @Environment(\.isDesignPreview) private var isDesignPreview
     @Environment(\.dismiss) private var dismiss
+
+    @State private var livePhase: VoicePhase = .introduction
+    @State private var transcript = ""
+    @State private var typedCommand = ""
+    @State private var statusMessage = ""
+    @State private var clarificationQuestion = ""
+    @State private var clarificationOptions: [VoiceCommand] = []
+    @State private var listenTask: Task<Void, Never>?
+    @State private var transcriber: AppleSpeechTranscriber?
+
+    private let pipeline = VoicePipeline()
+    private var activePhase: VoicePhase { isDesignPreview ? phase : livePhase }
+    private var canAcceptVoiceCommand: Bool { connection.canControl || connection.canWake }
 
     var body: some View {
         ScreenBody {
-            ScreenHeading("", phase == .permission ? "Use your voice" : "Talk to your TV", "Only when you ask.")
-            HeroCard(icon: phase == .unavailable ? "mic.slash" : "mic",
+            ScreenHeading("", activePhase == .permission ? "Use your voice" : "Talk to your TV", "Only when you ask.")
+            HeroCard(icon: activePhase == .unavailable ? "mic.slash" : "mic",
                      title: heading, detail: detail)
-            if phase == .introduction {
+
+            if activePhase == .introduction {
                 Panel {
                     Text("Try saying").font(.headline)
-                    Text("“Turn the volume down”\n“Go Home”\n“Pause”").foregroundStyle(RemoteTheme.muted)
+                    Text("“Turn the volume down”\n“Go Home”\n“Pause”\n“Open Netflix”").foregroundStyle(RemoteTheme.muted)
                 }
             }
-            if phase == .clarify {
-                Button("Volume down") {}.buttonStyle(SecondaryActionStyle()).disabled(true)
-                Button("Channel down") {}.buttonStyle(SecondaryActionStyle()).disabled(true)
+
+            if activePhase == .clarify {
+                if isDesignPreview {
+                    Button("Volume down") {}.buttonStyle(SecondaryActionStyle()).disabled(true)
+                    Button("Channel down") {}.buttonStyle(SecondaryActionStyle()).disabled(true)
+                } else {
+                    ForEach(Array(clarificationOptions.enumerated()), id: \.offset) { _, option in
+                        Button(option.confirmation(catalog: .standard)) {
+                            Task { await execute(option) }
+                        }
+                        .buttonStyle(SecondaryActionStyle())
+                        .disabled(!canAcceptVoiceCommand)
+                    }
+                }
             }
-            Button(phase == .listening ? "Stop listening" : "Back to remote") { dismiss() }
-                .buttonStyle(PrimaryActionStyle())
-            SupportingCopy(title: "Buttons always work", detail: "Basic control stays free. No audio is recorded by this build, and no cloud speech service is used.")
+
+            if isDesignPreview {
+                Button(phase == .listening ? "Stop listening" : "Back to remote") { dismiss() }
+                    .buttonStyle(PrimaryActionStyle())
+            } else {
+                if activePhase == .permission {
+                    Button("Open Settings") {
+                        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+                        UIApplication.shared.open(url)
+                    }
+                    .buttonStyle(PrimaryActionStyle())
+                } else if activePhase == .listening {
+                    Button("Stop listening") { stopListening(interpret: true) }
+                        .buttonStyle(PrimaryActionStyle())
+                } else {
+                    Button("Start listening") { startListening() }
+                        .buttonStyle(PrimaryActionStyle())
+                        .disabled(!canAcceptVoiceCommand)
+                }
+
+                Panel {
+                    Text("Or type a command").font(.headline)
+                    TextField("e.g. Volume down, Go Home, Open Netflix", text: $typedCommand)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.send)
+                        .onSubmit { submitTypedCommand() }
+                        .padding(14)
+                        .background(RemoteTheme.canvas, in: RoundedRectangle(cornerRadius: 16))
+                    Button("Run command") { submitTypedCommand() }
+                        .buttonStyle(SecondaryActionStyle())
+                        .disabled(!canAcceptVoiceCommand || typedCommand.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+
+            if !canAcceptVoiceCommand && !isDesignPreview {
+                SupportingCopy(title: "Connect a TV first", detail: "Select a TV in My TVs before sending voice commands.")
+            } else if !connection.canControl && connection.canWake && !isDesignPreview {
+                SupportingCopy(title: "TV is asleep", detail: "Say or type \"Turn on the TV\" to wake it.")
+            }
+            SupportingCopy(title: "On-device processing", detail: "Speech recognition runs on this iPhone only when you tap Start listening. No audio is uploaded.")
         }
         .modifier(CloseTool())
+        .onDisappear { stopListening(interpret: false) }
+    }
+
+    private func startListening() {
+        stopListening(interpret: false)
+        transcript = ""
+        statusMessage = ""
+        clarificationOptions = []
+        clarificationQuestion = ""
+
+        listenTask = Task {
+            let authorized = await AppleSpeechTranscriber.requestAuthorization()
+            guard !Task.isCancelled else { return }
+            guard authorized else {
+                livePhase = .permission
+                return
+            }
+
+            guard let engine = AppleSpeechTranscriber() else {
+                livePhase = .unavailable
+                statusMessage = "Speech recognition isn’t available for the current locale. Type a command below or use remote buttons."
+                return
+            }
+            transcriber = engine
+            livePhase = .listening
+
+            do {
+                let stream = try await engine.start(vocabulary: VoiceVocabulary.contextualStrings(catalog: .standard))
+                var handledFinal = false
+                for try await update in stream {
+                    guard !Task.isCancelled else { break }
+                    transcript = update.text
+                    if update.isFinal {
+                        handledFinal = true
+                        await interpret(update.text)
+                        break
+                    }
+                }
+                if !handledFinal && !Task.isCancelled && livePhase == .listening {
+                    let captured = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if captured.isEmpty {
+                        livePhase = .retry
+                    } else {
+                        await interpret(captured)
+                    }
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                livePhase = .unavailable
+                statusMessage = error.localizedDescription
+            }
+            transcriber = nil
+            listenTask = nil
+        }
+    }
+
+    private func stopListening(interpret shouldInterpret: Bool) {
+        if shouldInterpret {
+            let activeTranscriber = transcriber
+            transcriber = nil
+            if let activeTranscriber {
+                Task { await activeTranscriber.finish() }
+            } else {
+                livePhase = .retry
+            }
+            return
+        }
+
+        listenTask?.cancel()
+        listenTask = nil
+        let activeTranscriber = transcriber
+        transcriber = nil
+        activeTranscriber?.cancel()
+    }
+
+    private func submitTypedCommand() {
+        let text = typedCommand.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        transcript = text
+        typedCommand = ""
+        Task { await interpret(text) }
+    }
+
+    private func interpret(_ text: String) async {
+        let result = await pipeline.interpret(text)
+        switch result.interpretation {
+        case let .command(command):
+            await execute(command)
+        case let .clarify(question, options):
+            clarificationQuestion = question
+            clarificationOptions = options
+            livePhase = .clarify
+        case .unrecognized:
+            statusMessage = "Couldn’t match “\(text)” to a supported remote action. Nothing was sent."
+            livePhase = .retry
+        }
+    }
+
+    private func execute(_ command: VoiceCommand) async {
+        let outcome = await VoiceCommandBridge.execute(command, on: connection)
+        statusMessage = outcome.summary
+        livePhase = outcome.succeeded ? .result : .retry
     }
 
     private var heading: String {
-        switch phase {
+        switch activePhase {
         case .introduction: "Say it. Then watch."
-        case .permission: "Speak to your TV"
+        case .permission: "Microphone & Speech access needed"
         case .listening: "Listening…"
-        case .result: "Command acknowledged"
+        case .result: "Command sent"
         case .clarify: "Which did you mean?"
         case .retry: "Let’s try that again"
-        case .unavailable: "Voice isn’t connected yet"
+        case .unavailable: "On-device speech unavailable"
         }
     }
+
     private var detail: String {
-        switch phase {
-        case .introduction: "Use simple commands for navigation, playback and volume."
-        case .permission: "Microphone and on-device speech access will be requested only when you choose to listen."
-        case .listening: "“Turn the volume down”"
-        case .result: "The driver acknowledged Volume down. This does not confirm the audible TV volume changed."
-        case .clarify: "“Turn it down” could mean volume or channel. Nothing has been sent."
-        case .retry: "We couldn’t recognize that command. Nothing was sent to your TV."
-        case .unavailable: "On-device voice is being integrated separately. Use your remote buttons in the meantime."
+        if isDesignPreview {
+            switch phase {
+            case .introduction: return "Use simple commands for navigation, playback and volume."
+            case .permission: return "Microphone and on-device speech access will be requested only when you choose to listen."
+            case .listening: return "“Turn the volume down”"
+            case .result: return "The driver acknowledged Volume down. This does not confirm the audible TV volume changed."
+            case .clarify: return "“Turn it down” could mean volume or channel. Nothing has been sent."
+            case .retry: return "We couldn’t recognize that command. Nothing was sent to your TV."
+            case .unavailable: return "On-device speech recognition isn’t available on this device. You can type a command below or use remote buttons."
+            }
+        }
+        switch livePhase {
+        case .introduction:
+            return "Use simple commands for navigation, playback, volume, or launching apps."
+        case .permission:
+            return "Allow Microphone and Speech Recognition in Settings to speak commands, or type a command below."
+        case .listening:
+            return transcript.isEmpty ? "Speak a command now…" : "“\(transcript)”"
+        case .result:
+            return statusMessage.isEmpty ? "The TV acknowledged your command." : statusMessage
+        case .clarify:
+            return clarificationQuestion.isEmpty ? "Choose which action to send. Nothing has been sent yet." : clarificationQuestion
+        case .retry:
+            return statusMessage.isEmpty ? "We couldn’t recognize that command. Nothing was sent to your TV." : statusMessage
+        case .unavailable:
+            return statusMessage.isEmpty ? "On-device speech recognition isn’t available on this device. Type a command below or use remote buttons." : statusMessage
         }
     }
 }

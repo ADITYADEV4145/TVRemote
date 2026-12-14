@@ -41,7 +41,7 @@ struct SetupScreen: View {
                 HeroCard(icon: "wifi", title: "A local connection.",
                          detail: connection.isDemo
                          ? "No Local Network permission is requested in demo mode. We’ll find two simulated TVs."
-                         : "Allow Local Network access when discovery asks so this phone can find and control your TV.")
+                         : "Your iPhone will ask for Local Network access so it can discover and control TVs on your Wi-Fi.")
                 SupportingCopy(title: "You’re in control", detail: "We ask for access only when it’s needed. You can change it in iPhone Settings.")
             case .discovery:
                 discovery
@@ -111,7 +111,6 @@ struct SetupScreen: View {
             NavigationLink("Supported TVs") { CompatibilityScreen() }.buttonStyle(SecondaryActionStyle())
         case .network:
             Button("Find TVs") { page = .discovery }.buttonStyle(PrimaryActionStyle())
-            Button("Not now", action: connected).buttonStyle(SecondaryActionStyle())
         case .discovery:
             if connection.supportsManualAddress {
                 Button("Enter IP address") { page = .manual }.buttonStyle(SecondaryActionStyle())

@@ -132,7 +132,7 @@ final class RemoteViewModel {
         return "Power needs a saved TV MAC address."
     }
 
-    private var canWake: Bool {
+    var canWake: Bool {
         guard currentDevice != nil, !isConnecting || state == .recovering else { return false }
         if live == nil { return state == .asleep }
         guard [.connecting, .recovering, .asleep, .degraded].contains(state) else { return false }
@@ -371,8 +371,9 @@ final class RemoteViewModel {
     func send(_ key: RemoteKey) async {
         let changesChannel = key == .channelUp || key == .channelDown
         if changesChannel && !canChangeChannel { return }
-        if key == .power && !canPower { return }
-        if key == .power, canWake, let device = currentDevice {
+        let isPowerKey = key == .power || key == .powerOn || key == .powerOff
+        if isPowerKey && !canPower { return }
+        if (key == .power || key == .powerOn), canWake, let device = currentDevice {
             wakeInFlight = true
             defer { wakeInFlight = false }
             await runCommand("Wake TV", feedback: "Wake signal sent", whileConnecting: true) {
@@ -660,12 +661,15 @@ final class RemoteViewModel {
 private extension RemoteKey {
     var commandTitle: String {
         switch self {
+        case .powerOn: "Power on"
+        case .powerOff: "Power off"
         case .select: "OK"
         case .volumeUp: "Volume up"
         case .volumeDown: "Volume down"
         case .channelUp: "Channel up"
         case .channelDown: "Channel down"
         case .playPause: "Play or pause"
+        case .fastForward: "Fast forward"
         default: rawValue.capitalized
         }
     }

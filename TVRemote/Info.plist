@@ -18,6 +18,8 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
@@ -30,6 +32,10 @@
 		<string>_samsungmsf._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Find and control TVs on your local network.</string>
+	<string>TV Remote uses your local Wi-Fi network to discover, pair with, and control smart TVs.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>TV Remote uses the microphone only when you tap Talk to your TV so you can speak remote commands. Audio is processed on-device.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>TV Remote uses on-device speech recognition to turn spoken commands into TV remote actions without sending audio off your iPhone.</string>
 </dict>
 </plist>

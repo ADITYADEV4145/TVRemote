@@ -161,6 +161,8 @@ extension RemoteKey {
     var wireKey: TVRemoteCore.RemoteKey {
         switch self {
         case .power: .power
+        case .powerOn: .powerOn
+        case .powerOff: .powerOff
         case .up: .up
         case .down: .down
         case .left: .left
@@ -174,6 +176,11 @@ extension RemoteKey {
         case .channelUp: .channelUp
         case .channelDown: .channelDown
         case .playPause: .playPause
+        case .play: .play
+        case .pause: .pause
+        case .stop: .stop
+        case .rewind: .rewind
+        case .fastForward: .fastForward
         }
     }
 }

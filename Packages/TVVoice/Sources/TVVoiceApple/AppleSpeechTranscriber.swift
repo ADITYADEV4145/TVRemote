@@ -5,7 +5,7 @@ import TVVoice
 
 /// On-device speech recognition with Apple's Speech framework. Audio never leaves
 /// the phone: recognition fails rather than falling back to Apple's servers.
-public final class AppleSpeechTranscriber: SpeechTranscriber {
+public final class AppleSpeechTranscriber: TVVoice.SpeechTranscriber {
     private let recognizer: SFSpeechRecognizer
     private let engine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?

@@ -50,44 +50,27 @@ struct RootScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TabView(selection: $tab) {
-                NavigationStack(path: $remotePath) {
-                    RemoteScreen(touchpad: remoteTouchpad, forceLarge: forceLarge, open: { sheet = $0 }).toolbar(.hidden, for: .navigationBar)
-                        .navigationDestination(for: RemoteDestination.self) { _ in
-                            DiagnosticsScreen(openRemote: returnToRemote)
-                        }
-                }
-                .toolbar(nativeTabBarVisibility, for: .tabBar)
-                .tabItem { Label("Remote", systemImage: "square.grid.2x2") }.tag(Tab.remote)
-
-                NavigationStack(path: $appsPath) {
-                    AppsScreen(setup: { sheet = .setup }).toolbar(.hidden, for: .navigationBar)
-                }
-                .toolbar(nativeTabBarVisibility, for: .tabBar)
-                .tabItem { Label("Apps", systemImage: "play") }.tag(Tab.apps)
-
-                NavigationStack {
-                    DevicesScreen(add: { sheet = .setup }, connected: returnToRemote)
-                        .toolbar(.hidden, for: .navigationBar)
-                }
-                .id(devicesStackID)
-                .toolbar(nativeTabBarVisibility, for: .tabBar)
-                .tabItem { Label("My TVs", systemImage: "tv") }.tag(Tab.devices)
-
-                NavigationStack {
-                    SettingsScreen(openRemote: returnToRemote).toolbar(.hidden, for: .navigationBar)
-                }
-                .id(settingsStackID)
-                .toolbar(nativeTabBarVisibility, for: .tabBar)
-                .tabItem { Label("Settings", systemImage: "slider.horizontal.3") }.tag(Tab.settings)
-            }
             if #available(iOS 26, *) {
+                TabDeck(selection: tab) { slot in
+                    tabView(for: slot)
+                        .environment(connection)
+                        .tint(RemoteTheme.accent)
+                }
+                .ignoresSafeArea(.container, edges: .top)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 FloatingTabBar(selection: tab, select: selectTab)
                     .frame(maxWidth: 560)
                     .padding(.horizontal, 16)
                     .padding(.top, 6)
                     .padding(.bottom, 8)
                     .frame(maxWidth: .infinity)
+            } else {
+                TabView(selection: $tab) {
+                    remoteTab.tabItem { Label("Remote", systemImage: "square.grid.2x2") }.tag(Tab.remote)
+                    appsTab.tabItem { Label("Apps", systemImage: "play") }.tag(Tab.apps)
+                    devicesTab.tabItem { Label("My TVs", systemImage: "tv") }.tag(Tab.devices)
+                    settingsTab.tabItem { Label("Settings", systemImage: "slider.horizontal.3") }.tag(Tab.settings)
+                }
             }
         }
         .background(RemoteTheme.canvas.ignoresSafeArea(edges: .bottom))
@@ -117,8 +100,43 @@ struct RootScreen: View {
         }
     }
 
-    private var nativeTabBarVisibility: Visibility {
-        if #available(iOS 26, *) { .hidden } else { .automatic }
+    @ViewBuilder private func tabView(for slot: Tab) -> some View {
+        switch slot {
+        case .remote: remoteTab
+        case .apps: appsTab
+        case .devices: devicesTab
+        case .settings: settingsTab
+        }
+    }
+
+    private var remoteTab: some View {
+        NavigationStack(path: $remotePath) {
+            RemoteScreen(touchpad: remoteTouchpad, forceLarge: forceLarge, open: { sheet = $0 }).toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: RemoteDestination.self) { _ in
+                    DiagnosticsScreen(openRemote: returnToRemote)
+                }
+        }
+    }
+
+    private var appsTab: some View {
+        NavigationStack(path: $appsPath) {
+            AppsScreen(setup: { sheet = .setup }).toolbar(.hidden, for: .navigationBar)
+        }
+    }
+
+    private var devicesTab: some View {
+        NavigationStack {
+            DevicesScreen(add: { sheet = .setup }, connected: returnToRemote)
+                .toolbar(.hidden, for: .navigationBar)
+        }
+        .id(devicesStackID)
+    }
+
+    private var settingsTab: some View {
+        NavigationStack {
+            SettingsScreen(openRemote: returnToRemote).toolbar(.hidden, for: .navigationBar)
+        }
+        .id(settingsStackID)
     }
 
     private func selectTab(_ selected: Tab) {
@@ -143,7 +161,57 @@ struct RootScreen: View {
     }
 }
 
-/// Keep the content-owning TabView stable: only this small glass surface is
+/// Hosts one persistent UIHostingController per tab without UITabBarController,
+/// so iOS 26's native tab bar can never reappear alongside FloatingTabBar while
+/// preserving each tab's NavigationStack state and hiding inactive tabs from AX.
+@available(iOS 26, *)
+private struct TabDeck<Content: View>: UIViewControllerRepresentable {
+    let selection: RootScreen.Tab
+    @ViewBuilder let content: (RootScreen.Tab) -> Content
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        let container = UIViewController()
+        container.view.backgroundColor = .clear
+        return container
+    }
+
+    func updateUIViewController(_ container: UIViewController, context: Context) {
+        let coordinator = context.coordinator
+        for (slot, host) in coordinator.hosts {
+            host.rootView = content(slot)
+        }
+        let target: UIHostingController<Content>
+        if let existing = coordinator.hosts[selection] {
+            target = existing
+        } else {
+            let host = UIHostingController(rootView: content(selection))
+            host.view.backgroundColor = .clear
+            coordinator.hosts[selection] = host
+            target = host
+        }
+        guard coordinator.active !== target else { return }
+        if let previous = coordinator.active {
+            previous.willMove(toParent: nil)
+            previous.view.removeFromSuperview()
+            previous.removeFromParent()
+        }
+        container.addChild(target)
+        target.view.frame = container.view.bounds
+        target.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        container.view.addSubview(target.view)
+        target.didMove(toParent: container)
+        coordinator.active = target
+    }
+
+    final class Coordinator {
+        var hosts: [RootScreen.Tab: UIHostingController<Content>] = [:]
+        var active: UIHostingController<Content>?
+    }
+}
+
+/// Keep the tab stacks stable: only this small glass surface is
 /// recreated when its appearance changes, avoiding iOS 26's stale tab material.
 @available(iOS 26, *)
 private struct FloatingTabBar: View {
